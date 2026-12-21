@@ -4,7 +4,9 @@
 
 AI Codec 与 AI PLC 的公开研究索引，关注超低码率语音通话的实现与评估。
 
-最近检索于 2026-12-21（北京时间）。共收录 20 项研究和技术报告，其中 7 项优先复现。
+最近检索于 2026-12-21（北京时间）。共收录 20 项研究和技术报告，其中 4 项优先复现。
+
+[文献库与代码试听入口](https://20050710212.github.io/ULBC/#library) · AI Codec 只推荐固定码率 ≤ 1.4 kbit/s 的档位，接收端 AI PLC 另行评估。暂未找到表示未核实公开资源。代码按提供的功能标记，未独立复测。
 
 可直接展开下方条目阅读，也可下载 [index.html](./index.html) 后在浏览器中打开交互式年度回顾。在线仪表盘从 [research.json](./research.json) 加载最新研究库。个人收藏与实验进度仅保存在本机浏览器，可用“个人进度”导出和导入。
 
@@ -14,15 +16,21 @@ AI Codec 与 AI PLC 的公开研究索引，关注超低码率语音通话的实
 
 ### AKDQ
 
-因果 MDCTCodec-S 在约 1 kbit/s 下，听测 MOS 从 2.44 升至 3.06。
+关键帧 41 bit，差分帧 11 bit。按多帧平均控制码率，无法保证每帧定长。
+
+**参考**　关键帧 41 bit、差分帧 11 bit，每帧比特数不固定。　·　代码 暂未找到　·　试听 暂未找到
 
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **AKDQ: Adaptive Key-Delta Quantization for Low-Bitrate RVQ-based Neural Speech Codecs**
 
+**作者**　Xiao-Hang Jiang, Yang Ai, Zhen-Hua Ling, Ji Wu
+
+**机构**　中国科学技术大学 · 清华大学
+
 IEEE SPL · 2026-10-16 · 原文核对
 
-1.0018 kbit/s 均值 · 16 kHz · 20 ms · 调度无额外前瞻
+1.0018 kbit/s 均值 · 变码率 · 16 kHz · 20 ms · 调度无额外前瞻
 
 **方法**　相邻帧相似时，只编码当前潜变量与上帧重建值的残差。关键帧使用 4 个 1024 码字的码本，差分帧使用 1 个。调度器逐帧累计目标与实际用量之差，最多连续 3 个差分帧。
 
@@ -32,9 +40,9 @@ IEEE SPL · 2026-10-16 · 原文核对
 
 **计算与部署**　码流每帧含 1 bit 标志。按文中配置推算，关键帧 41 bit，差分帧 11 bit。调度不增加训练参数，未给出手机流式耗时。
 
-**证据边界**　1.0 和 1.4 kbit/s 在 20 ms 下分别只有 20 和 28 bit。平均预算能满足，定长单帧仍会溢出。论文没有验证关键帧丢失或预测状态失配。直接替换且不微调会明显退化。
+**证据边界**　20 ms 帧在 1.0 / 1.4 kbit/s 下分别有 20 / 28 bit。关键帧要 41 bit，无法直接装入。连续快速发音时，预算不足的高变化帧仍可能使用差分量化。论文没有单列连续快语速的质量结果。
 
-**建议复现**　固定编码器和解码器结构，分别训练固定 RVQ、浅层直编码、差分量化三组。先计入标志和对齐，再分别丢关键帧与差分帧，跟踪至下一关键帧及其后 5 帧。
+**建议复现**　不安排变码率调度复现。若单独考察预测收益，固定每帧索引数量，对照直接量化与残差量化，按语速分组检查重建质量。
 
 **原始出处**　IEEE 早期访问 2026-10-16 · DOI 10.1109/LSP.2026.3744302 · arXiv:2610.39885v1 于 10-29 发布。式 2、6–8，表 I、II。
 
@@ -44,29 +52,35 @@ IEEE SPL · 2026-10-16 · 原文核对
 
 ### CA2D
 
-2.55 秒语音的算术码流合并后，固定头开销从约 138 降至 3.14 bit/s。
+把复数时频谱当作二维图像压缩，用内容自适应的熵模型减少编码比特。未验证固定码率或实时流式通话。
+
+**参考**　分段熵编码，837.6 bit/s 是听测点，未证明固定输出。　·　代码 暂未找到　·　试听 暂未找到
 
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **2D Learned Speech Compression with Content-Adaptive Time-Frequency Modeling**
 
+**作者**　Yuhan Liu, Jun Xu, Fengxi Zhang, Zhengxue Cheng, Li Song
+
+**机构**　上海交通大学
+
 arXiv · 2026-12-03 · 原文核对
 
 0.838 kbit/s 听测点 · 16/24/48 kHz · 分段处理
 
-**方法**　将复数 STFT 组织为二维时频表示，按内容安排特征处理，训练时稳定熵跳过。把 11 条独立算术码流的长度字段合并，保留一个 8 bit 头。
+**方法**　对语音做短时傅里叶变换，保留时间、频率以及实部和虚部。按局部内容组织特征，让概率模型预测各符号的分布，再用算术编码传送。原实现用 11 条独立码流，每条用 32 bit 表示长度，便于解码端分隔子流。合并后只保留一个 8 bit 字段。这是模型内部的封装选择。
 
-**评测条件**　16 kHz LibriTTS，原实现每条流有 32 bit 长度头。主观测试 10 人，以 ECC 等为基线。原文也给出多采样率和不同片段长度的结果。
+**评测条件**　16 kHz LibriTTS，10 人主观测试，以 ECC 等为基线。另有不同采样率和片段长度的实验。
 
-**作者结果**　同一段 2.55 s 语音，头开销从 352/2.55 降到 8/2.55 bit/s。另在 16 kHz 听测中，CA2D 的 837.6 bit/s 得分 92.50，ECC 的 952.3 bit/s 得分 92.00。听测差异不能单独归因于头压缩。
+**作者结果**　16 kHz 听测中，CA2D 在 837.6 bit/s 得 92.50 分，ECC 在 952.3 bit/s 得 92.00 分。该组结果未控制为同一码率，不能据此推断在定长帧上有同等收益。
 
 **计算与部署**　16 kHz 使用 69 M 参数、29 GMAC/s，GPU 推理内存 418 MB。流式实时实现列为后续工作。
 
-**证据边界**　若每 20 ms 都独立携带 8 bit 头，算术换算为 400 bit/s。这是短包假设下的开销，未在论文中实测。合并多帧还可能增加等待和失步范围。
+**证据边界**　作者按语音片段报告实际比特率。熵编码符号长度随内容变化，未报告定长语音帧的质量与时延。
 
-**建议复现**　保持同一套静态概率模型和符号序列，比较 20、40、80 ms 独立重置和跨包延续。记录净符号、超先验、终止、头、补齐五项，另测掉一包后的恢复帧数。
+**建议复现**　不安排码流封装实验。仅保留二维时频建模的原文结果，等待固定码率、实时流式证据。
 
-**原始出处**　arXiv:2612.04940v1 · 第 5 页码流合并、§4.5 图 7、附录表 A8。
+**原始出处**　arXiv:2612.04940v1 · §3.4 码流合并、§4.5 图 7、附录表 A8。
 
 [查看原文](https://arxiv.org/abs/2612.04940) · [全文](https://arxiv.org/pdf/2612.04940)
 
@@ -76,9 +90,15 @@ arXiv · 2026-12-03 · 原文核对
 
 总码本数相同，通道按方差均衡分组后，声学量化 NMSE 从 0.852 降至 0.819。
 
+**固定码率**　固定使用 5 个码本，每 80 ms 共 55 bit，码字率 0.6875 kbit/s。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **Entropy-Guided GRVQ for Ultra-Low Bitrate Neural Speech Codec**
+
+**作者**　Yanzhou Ren, Noboru Harada, Daiki Takeuchi, Siyu Chen, Wei Liu, Xiao Zhang, Liyuan Zhang, Takehiro Moriya, Shoji Makino
+
+**机构**　早稻田大学 · NTT, Inc.
 
 ICASSP · 2026-03-02 · 原文核对
 
@@ -106,9 +126,15 @@ ICASSP · 2026-03-02 · 原文核对
 
 将熵模型改成逐块因果计算，80 ms 至 640 ms 的 ViSQOL 差距仅 0.0062。
 
+**参考**　1.1 kbit/s 为熵编码听测点，未核实逐块定长。　·　代码 暂未找到　·　试听 [论文样例](https://buhaneryu.github.io/Voice_Demo_Website/)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **Frame-Wise Streaming for Efficient Learned Speech Compression**
+
+**作者**　Yuhan Liu, Jun Xu, Fengxi Zhang, Zhengxue Cheng, Li Song
+
+**机构**　上海交通大学
 
 arXiv · 2026-10-15 · 论文摘录
 
@@ -128,7 +154,9 @@ arXiv · 2026-10-15 · 论文摘录
 
 **原始出处**　arXiv:2610.21998 · 摘要、表 I/III 及听测段落摘录。样例页已核对项目标题。
 
-[查看原文](https://arxiv.org/abs/2610.21998) · [音频样例](https://buhaneryu.github.io/Voice_Demo_Website/)
+作者试听页列有原音、StreamLSC 和多种编解码器的对照。
+
+[查看原文](https://arxiv.org/abs/2610.21998) · [样例文件](https://github.com/buhaneryu/Voice_Demo_Website/tree/master/audio)
 
 </details>
 
@@ -136,9 +164,15 @@ arXiv · 2026-10-15 · 论文摘录
 
 伪量化器从 1 个增至 5 个时，UTMOS 上升，STOI 和 ViSQOL 同时下降。
 
+**固定码率**　每 20 ms 传 1 个 10 bit 索引，双向网络依赖未来信息。　·　代码 暂未找到　·　试听 [论文样例](https://pb20000090.github.io/P2PSynCodec/)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **An Ultra-Low-Bitrate Neural Speech Codec with Plain-to-Pseudo Synergistic Vector Quantization**
+
+**作者**　Xiao-Hang Jiang, Yang Ai, Fei Liu, Rui-Chen Zheng, Jian-Qing Gao, Zhen-Hua Ling, Ji Wu
+
+**机构**　中国科学技术大学 · 科大讯飞（iFLYTEK） · 清华大学
 
 Interspeech · 2026-06-04 · 原文核对
 
@@ -158,7 +192,9 @@ Interspeech · 2026-06-04 · 原文核对
 
 **原始出处**　arXiv:2606.05876v1 · DOI 10.21437/Interspeech.2026-3506 · 表 1–2、图 3。
 
-[查看原文](https://www.isca-archive.org/interspeech_2026/jiang26h_interspeech.pdf) · [音频样例](https://pb20000090.github.io/P2PSynCodec/) · [预印本](https://arxiv.org/abs/2606.05876)
+有 0.5 kbit/s 重建语音和多种基线的对照。
+
+[查看原文](https://www.isca-archive.org/interspeech_2026/jiang26h_interspeech.pdf) · [预印本](https://arxiv.org/abs/2606.05876) · [样例文件](https://github.com/pb20000090/P2PSynCodec/tree/main/p2psyn)
 
 </details>
 
@@ -168,9 +204,15 @@ Interspeech · 2026-06-04 · 原文核对
 
 40% 突发丢包下，PLCMOS 从 2.84 升至 3.94，盲测集增幅缩小至 0.13。
 
+**接收端 PLC**　在接收端补全语音，单独评估丢包恢复。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **DDSN: A Physics-Aware Decoupled Dual-Stream Network for Speech Packet Loss Concealment**
+
+**作者**　Hao Tian, Yonghui Liu, Jianbing Liu, Kai Niu, Zhiqiang He
+
+**机构**　北京邮电大学 · Fanvil Link Technology Co., Ltd.
 
 Interspeech · 2026-09-27 · 原文核对
 
@@ -198,9 +240,15 @@ Interspeech · 2026-09-27 · 原文核对
 
 在 PLC Challenge 2022 的 966 条样本上，FRN 因果更新将 PESQ 从 2.282 提至 2.371。
 
+**接收端 PLC**　接收端在线适应，仍需评估更新耗时。　·　代码 [仅占位](https://github.com/MLSpeech/TTT-PLC)　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **Self-Supervised Test-Time Tuning for Packet Loss Concealment**
+
+**作者**　Yehoshua Dissen, Joseph Keshet
+
+**机构**　以色列理工学院（Technion）
 
 arXiv · 2026-07-02 · 论文摘录
 
@@ -220,7 +268,9 @@ arXiv · 2026-07-02 · 论文摘录
 
 **原始出处**　arXiv:2607.01823 · 表 I–III 摘录。已核对作者仓库 README，尚待实现与检查点。
 
-[查看原文](https://arxiv.org/abs/2607.01823) · [仓库占位页](https://github.com/MLSpeech/TTT-PLC)
+作者仓库目前只有发布预告，未含适应代码、权重或评测脚本。
+
+[查看原文](https://arxiv.org/abs/2607.01823)
 
 </details>
 
@@ -228,9 +278,15 @@ arXiv · 2026-07-02 · 论文摘录
 
 Signal 报告丢包率超过约 10% 时，需要 PLC 补偿的量通常减少一半或更多。
 
+**参考**　发送端需要额外冗余，仅作 PLC 对照。　·　代码 [集成补丁](https://github.com/signalapp/webrtc/commit/a75b0fbe22e233180529d1db8cd47d620f7c88cd)　·　试听 [相关样例](https://opus-codec.org/demo/opus-1.5/)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **Deployment experience with Opus DRED (draft-ietf-mlcodec-opus-dred)**
+
+**报告人**　Jim Gustafson
+
+**机构**　Signal
 
 IETF MLCodec · 2026-11-18 · 部署报告
 
@@ -250,7 +306,9 @@ IETF MLCodec · 2026-11-18 · 部署报告
 
 **原始出处**　Signal 工程师于 2026-11-18 在 IETF MLCodec 列表发布的部署记录。日期指新经验报告，DRED 技术更早。
 
-[查看原文](https://mailarchive.ietf.org/arch/msg/mlcodec/28rpC243t2SZLHxb2xfg-fwR6wo/) · [集成提交](https://github.com/signalapp/webrtc/commit/a75b0fbe22e233180529d1db8cd47d620f7c88cd) · [IETF 草案](https://datatracker.ietf.org/doc/draft-ietf-mlcodec-opus-dred/)
+代码为 Signal 的 WebRTC 集成补丁。试听来自 Opus 官方 DRED 演示，未找到对应 Signal 部署数据的原始录音。
+
+[查看原文](https://mailarchive.ietf.org/arch/msg/mlcodec/28rpC243t2SZLHxb2xfg-fwR6wo/) · [IETF 草案](https://datatracker.ietf.org/doc/draft-ietf-mlcodec-opus-dred/)
 
 </details>
 
@@ -258,11 +316,17 @@ IETF MLCodec · 2026-11-18 · 部署报告
 
 ### HARP
 
-同一 DAC 主干加入分带监督后，2.6 kbit/s 语音 SI-SDR 从 3.74 升至 4.41 dB。
+最低评测码率 2.6 kbit/s。分带训练的改善仅在更高码率下得到验证。
+
+**参考**　最低实测 2.6 kbit/s，超过 1.4 kbit/s。　·　代码 [训练与推理](https://github.com/QiaoyuYang/harp-codec)　·　试听 [论文样例](https://qiaoyuyang.github.io/harp-codec/)
 
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **HARP: Harmonic-Aware Residual Partitioning for Neural Audio Codecs**
+
+**作者**　Qiaoyu Yang, Lixing He, Binyue Deng, Weifeng Zhao
+
+**机构**　佐治亚理工学院 · 香港中文大学 · 腾讯音乐娱乐集团
 
 Interspeech · 2026-07-18 · 原文核对
 
@@ -278,11 +342,13 @@ Interspeech · 2026-07-18 · 原文核对
 
 **证据边界**　20 个泛音即使加上基频，最高也仅约 4.2 kHz，无法覆盖完整 4–7 kHz。表 3 比较了学习中心和经验谱重心，两者统计口径不同。
 
-**建议复现**　先不训练，逐级保存 D(q₁…qₖ) − D(q₁…qₖ₋₁)。用延伸到 7 kHz 的合成谐波和真实有声片段分别测峰位、相对幅度、伪峰与能量。再决定是否加入分带训练监督。
+**建议复现**　不安排高码率模型复现。只保留分带监督的文献与公开样例，供核查原文结论。
 
 **原始出处**　arXiv:2607.16657 · DOI 10.21437/Interspeech.2026-1759 · 式 12，表 2–6。仓库提供训练、导出和权重入口。
 
-[查看原文](https://www.isca-archive.org/interspeech_2026/yang26k_interspeech.pdf) · [代码](https://github.com/QiaoyuYang/harp-codec) · [权重](https://huggingface.co/KelvinYang/harp-codec) · [预印本](https://arxiv.org/abs/2607.16657)
+作者提供训练、推理及评测脚本和预训练权重。试听页提供 4.3 与 7.7 kbit/s 样例，未找到 2.6 kbit/s 的试听文件。
+
+[查看原文](https://www.isca-archive.org/interspeech_2026/yang26k_interspeech.pdf) · [权重](https://huggingface.co/KelvinYang/harp-codec) · [预印本](https://arxiv.org/abs/2607.16657) · [样例文件](https://github.com/QiaoyuYang/harp-codec/tree/main/docs/audio)
 
 </details>
 
@@ -290,13 +356,19 @@ Interspeech · 2026-07-18 · 原文核对
 
 浊音帧 LSD 从 0.740 降至 0.700 dB，清音帧却从 0.620 升至 0.645 dB。
 
+**参考**　清音帧 11 bit、浊音帧 31 bit，1.10 kbit/s 是平均值。　·　代码 暂未找到　·　试听 [论文样例](https://pb20000090.github.io/VoCodec/)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **VoCodec: A Low-bitrate Streamable Neural Speech Codec with Voicing-driven Quantization**
 
+**作者**　Xiao-Hang Jiang, Yang Ai, Rui-Chen Zheng, Li-Rong Dai, Zhen-Hua Ling, Ji Wu
+
+**机构**　中国科学技术大学 · 清华大学
+
 Interspeech · 2026-06-04 · 原文核对
 
-1.10 kbit/s 均值 · 16 kHz · 20 ms · 因果
+1.10 kbit/s 均值 · 变码率 · 16 kHz · 20 ms · 因果
 
 **方法**　清浊检测决定每帧启用的量化级数。浊音用一级标量量化加两级向量量化，清音仅用一级标量量化，每帧另发送 1 bit 清浊标记。
 
@@ -312,7 +384,9 @@ Interspeech · 2026-06-04 · 原文核对
 
 **原始出处**　arXiv:2606.05892v1 · DOI 10.21437/Interspeech.2026-466 · 式 6、表 1/3、图 4。与 Yang 等同名工作分开收录。
 
-[查看原文](https://www.isca-archive.org/interspeech_2026/jiang26b_interspeech.pdf) · [音频样例](https://pb20000090.github.io/VoCodec/) · [预印本](https://arxiv.org/abs/2606.05892)
+提供 16 kHz 多个码率的语音对照及 48 kHz 样例。该论文采用清浊自适应分配。
+
+[查看原文](https://www.isca-archive.org/interspeech_2026/jiang26b_interspeech.pdf) · [预印本](https://arxiv.org/abs/2606.05892) · [样例文件](https://github.com/pb20000090/VoCodec/tree/main/16k_1.1kbps)
 
 </details>
 
@@ -320,9 +394,15 @@ Interspeech · 2026-06-04 · 原文核对
 
 相对 AP-BWE，4–8 kHz 能量比误差下降 56%。谐波峰位仍需单独验证。
 
+**参考**　独立带宽扩展，未提供低码率完整编码链路。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **High Frequency Safeguard and Weighted Objective Scoring Bandwidth Extension**
+
+**作者**　Tarikul Islam Tamiti, Sajid Fardin Dipto, Anomadarshi Barua
+
+**机构**　乔治梅森大学
 
 arXiv · 2026-11-01 · 论文摘录
 
@@ -350,9 +430,15 @@ arXiv · 2026-11-01 · 论文摘录
 
 先传低频再预测高频，摘要报告 0.35 GMAC/s，适合作为低复杂度结构对照。
 
+**参考**　含 1 kbit/s 档，摘要未确认该档是否为固定码率。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **IBPCodec: A Low-Bitrate Lightweight Speech Codec With Inter-Band Prediction**
+
+**作者**　Peng Zhou, Xiaojiao Chen, Pincheng Lu, Jing Wang, Shenghui Zhao
+
+**机构**　北京理工大学
 
 ICASSP · 2026-04-21 · 摘要核对
 
@@ -380,9 +466,15 @@ ICASSP · 2026-04-21 · 摘要核对
 
 用低频谐波矩阵预测高频结构，适合检验 4–7 kHz 谐波间距能否恢复。
 
+**参考**　独立带宽扩展，用于研究高频谐波恢复。　·　代码 [相关实现](https://github.com/BiolabHHU/HCGAN)　·　试听 [相关样例](https://github.com/BiolabHHU/HCGAN/tree/main/HCGAN/speech_samples)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **HCGAN: Harmonic-Coupled Generative Adversarial Network for Speech Super-Resolution in Low-Bandwidth Scenarios**
+
+**作者**　Xin Wang, Yuan Gao, Xiaotong Wang, Yibin Tang, Aimin Jiang, Ying Chen
+
+**机构**　河海大学 · 常州大学
 
 ICASSP · 2026-04-21 · 摘要核对
 
@@ -402,6 +494,8 @@ ICASSP · 2026-04-21 · 摘要核对
 
 **原始出处**　IEEE Xplore 于 2026-04-21 收录会议版，文献号 11462170。相关期刊版合并列示，未重复计数。
 
+河海大学 BiolabHHU 的同名仓库含训练、预测脚本和 4→16、8→16 kHz 的输入、输出、原始 WAV。会议版与仓库版本的对应关系待核实。
+
 [查看原文](https://ieeexplore.ieee.org/abstract/document/11462170) · [期刊版本](https://doi.org/10.1109/TASLPRO.2026.3675815)
 
 </details>
@@ -410,9 +504,15 @@ ICASSP · 2026-04-21 · 摘要核对
 
 325 bit/s 下，移除量化前的低维投影后，ViSQOL 从 3.80 降至 3.68。
 
+**固定码率**　每 40 ms 传 1 个 13 bit 索引，码字率 0.325 kbit/s。　·　代码 暂未找到　·　试听 [论文样例](https://redmist328.github.io/UMelCodecdemo/)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **UMelCodec: An Ultra-Low-Bitrate and Lightweight Mel-Domain Neural Speech Codec**
+
+**作者**　Hui-Peng Du, Yang Ai, Zhen-Hua Ling
+
+**机构**　中国科学技术大学
 
 arXiv · 2026-11-19 · 原文核对
 
@@ -432,7 +532,9 @@ arXiv · 2026-11-19 · 原文核对
 
 **原始出处**　arXiv:2611.25569v1 · 表 I、II。样例页已核对。
 
-[查看原文](https://arxiv.org/abs/2611.25569) · [音频样例](https://redmist328.github.io/UMelCodecDemo/) · [全文](https://arxiv.org/pdf/2611.25569)
+可试听 325 bit/s 系统对比和消融样例。样例页面的源文件不包含训练代码。
+
+[查看原文](https://arxiv.org/abs/2611.25569) · [全文](https://arxiv.org/pdf/2611.25569) · [样例文件](https://github.com/redmist328/UMelCodecdemo/tree/main/audio)
 
 </details>
 
@@ -442,9 +544,15 @@ arXiv · 2026-11-19 · 原文核对
 
 树莓派 3 B+ 上，RVQ 对照中量化占耗时的 78.7%，改用 RFSQ 后整链 RTF 低于 1。
 
+**参考**　码字本身已达 2.30 kbit/s，超过上限。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **Narrowband Voice Communication Using Streaming Neural Compression**
+
+**作者**　Dahong Luo, Anannya Trehan, Aritrik Ghosh, Nirupam Roy
+
+**机构**　马里兰大学帕克分校
 
 arXiv · 2026-09-21 · 论文摘录
 
@@ -472,9 +580,15 @@ arXiv · 2026-09-21 · 论文摘录
 
 Galaxy S22 上，每 80 ms 音频的平均解码耗时从 42.1 ms 降至 4.4 ms。
 
+**参考**　测试对象为 TTS 解码器，仅参考移动端耗时。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **T-Mimi: A Transformer-based Mimi Decoder for Real-Time On-Phone TTS**
+
+**作者**　Haibin Wu, Bach Viet Do, Naveen Suda, Julian Chan, Madhavan C R, Gene-Ping Yang, Yi-Chiao Wu, Naoyuki Kanda, Yossef Adi, Xin Lei, Yue Liu, Florian Metze, Yuzong Liu
+
+**机构**　Meta
 
 arXiv · 2026-01-27 · 原文核对
 
@@ -502,13 +616,19 @@ arXiv · 2026-01-27 · 原文核对
 
 LRAC 盲测补充结果中，1 kbit/s 干净语音 MUSHRA 为 65.20，挑战基线为 17.92。
 
+**固定码率**　只推荐 1.0 kbit/s 档，每 10 ms 传 1 个 10 bit 索引。　·　代码 暂未找到　·　试听 [论文样例](https://acceleration123.github.io/)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **VoCodec: An Efficient Lightweight Low-Bitrate Speech Codec**
 
+**作者**　Leyan Yang, Ronghui Hu, Yang Xu, Jing Lu
+
+**机构**　南京大学 · 地平线（Horizon Robotics）
+
 arXiv · 补充实验 · 2026-01-19 · 原文核对
 
-1.0 / 6.0 kbit/s · 24 kHz · 10 ms 帧移 · 总延迟 30 ms
+1.0 kbit/s 固定档 · 另有 6.0 档 · 24 kHz · 10 ms 帧移 · 总延迟 30 ms
 
 **方法**　Yang 等的频域路径利用 ConvNeXt 与 iSTFT 合成，避免解码器反卷积。RVQ 每级有 1024 个码字，每秒 100 帧，每级占 1 kbit/s。
 
@@ -524,7 +644,9 @@ arXiv · 补充实验 · 2026-01-19 · 原文核对
 
 **原始出处**　2026-01-19 是 arXiv:2601.13055v1 更新日期。§3.2、表 3–4 对照 2025 LRAC 技术报告。
 
-[查看原文](https://arxiv.org/abs/2601.13055) · [音频样例](https://acceleration123.github.io/) · [2025 原报告](https://crowdsourcing.cisco.com/lrac-challenge/2025/assets/files/2025_lrac_challenge_technical_report_track1_nju-aalab_and_track2_leyan.pdf)
+可对比原音、1 kbit/s 和 6 kbit/s 样例。推荐只看 1 kbit/s 固定档。
+
+[查看原文](https://arxiv.org/abs/2601.13055) · [2025 原报告](https://crowdsourcing.cisco.com/lrac-challenge/2025/assets/files/2025_lrac_challenge_technical_report_track1_nju-aalab_and_track2_leyan.pdf) · [样例文件](https://github.com/acceleration123/acceleration123.github.io/tree/main/audio)
 
 </details>
 
@@ -532,9 +654,15 @@ arXiv · 补充实验 · 2026-01-19 · 原文核对
 
 骁龙 8 Gen 3 CPU 上 RTF 为 0.4886，测量输入为整段 10 秒语音。
 
+**固定码率**　0.5 和 1.0 kbit/s 均使用固定量化配置，尚未实现流式处理。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **ContextCodec: Content-Focused Context Guidance for Ultra-Low Bitrate Speech Coding**
+
+**作者**　Chengbin Liang, Wenqi Guo, Hao Cao, Zhijin Qin
+
+**机构**　清华大学
 
 arXiv · 2026-06-09 · 论文摘录
 
@@ -554,7 +682,9 @@ arXiv · 2026-06-09 · 论文摘录
 
 **原始出处**　arXiv:2606.10591 · 表 1、3 及结论摘录。
 
-[查看原文](https://arxiv.org/abs/2606.10591)
+作者仅公开 VCTK 和 Common Voice 评测样本清单，未附音频文件和模型实现。
+
+[查看原文](https://arxiv.org/abs/2606.10591) · [评测清单](https://github.com/Chengbin-Liang/ContextCodec-evaluation-set)
 
 </details>
 
@@ -562,9 +692,15 @@ arXiv · 2026-06-09 · 论文摘录
 
 同一 Android 手机测得，EnCodec 6 kbit/s 每秒音频的增量解码能量为 0.257 J。
 
+**参考**　测量档位从 3 kbit/s 起，仅参考能耗测试方法。　·　代码 暂未找到　·　试听 暂未找到
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **Measurement-Based Bitrate-Energy-Quality Analysis of Neural Audio Codec Decoders on Laptop and Phone Platforms**
+
+**作者**　Seunghyeon Shin, Seokjin Lee
+
+**机构**　庆北国立大学
 
 arXiv · 2026-09-28 · 论文摘录
 
@@ -592,9 +728,15 @@ arXiv · 2026-09-28 · 论文摘录
 
 桌面 i7 每个 160 ms 步长的 P99 为 124.68 ms，适合借鉴尾延迟测法。
 
+**固定码率**　每 160 ms 固定 128 bit，码率达标，通话等待较长。　·　代码 [推理与评测](https://github.com/lucadellalib/zipcodec)　·　试听 [论文样例](https://lucadellalib.github.io/zipcodec-web/)
+
 <details><summary>研究方法、实验条件、复现建议与来源</summary>
 
 **ZipCodec: Ultra-Low-Frame-Rate Streaming Speech Coding**
+
+**作者**　Luca Della Libera, Cem Subakan, Mirco Ravanelli
+
+**机构**　康考迪亚大学 · Mila – Quebec AI Institute · 拉瓦尔大学
 
 arXiv · 2026-09-10 · 论文摘录
 
@@ -614,6 +756,8 @@ arXiv · 2026-09-10 · 论文摘录
 
 **原始出处**　arXiv:2609.11642 · 性能结果据论文摘录。代码与权重入口已核对作者仓库。
 
-[查看原文](https://arxiv.org/abs/2609.11642) · [代码](https://github.com/lucadellalib/zipcodec) · [权重](https://huggingface.co/lucadellalib/zipcodec) · [项目页](https://lucadellalib.github.io/zipcodec-web/)
+提供预训练权重、重合成、流式推理、性能测试和 ONNX 导出示例。未找到完整训练流程。项目页可试听原音及不同系统的重合成结果。
+
+[查看原文](https://arxiv.org/abs/2609.11642) · [权重](https://huggingface.co/lucadellalib/zipcodec) · [样例文件](https://github.com/lucadellalib/zipcodec-web/tree/main/sr)
 
 </details>
