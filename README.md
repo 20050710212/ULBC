@@ -1,5 +1,7 @@
 # ULBC 研究观察站
 
+**[打开公开仪表盘](https://20050710212.github.io/ULBC/)**　·　[AI PLC 专页](https://20050710212.github.io/ULBC/#plc)　·　[性能对照](https://20050710212.github.io/ULBC/#compare)　·　[复现实验](https://20050710212.github.io/ULBC/#trials)
+
 AI Codec 与 AI PLC 的公开研究索引，关注超低码率语音通话的实现与评估。
 
 最近检索于 2026-12-21（北京时间）。共收录 20 项研究和技术报告，其中 7 项优先复现。
