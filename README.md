@@ -4,7 +4,11 @@
 
 AI Codec 与 AI PLC 的公开研究索引，关注超低码率语音通话的实现与评估。
 
-最近检索于 2026-12-21（北京时间）。共收录 20 项研究和技术报告，其中 4 项优先复现。
+最近检索于 2026-12-28（北京时间）。共收录 25 项研究和技术报告，其中 9 项优先复现。
+
+**本周更新**　[LRAC 2.0 官方结果](https://crowdsourcing.cisco.com/lrac-challenge/2026/results)于 2026-12-21 公布。新增 4 份参赛报告，补收 1 份官方基线报告。下列 5 项只推荐固定 1 kbit/s 档。赛事总排名包含多个码率，不能代替该档听测。
+
+[量化与码率](#量化与码率) · [AI PLC 与冗余对照](#ai-plc-与冗余对照) · [高频重建](#高频重建) · [端侧推理](#端侧推理)
 
 [文献库与代码试听入口](https://20050710212.github.io/ULBC/#library) · AI Codec 只推荐固定码率 ≤ 1.4 kbit/s 的档位，接收端 AI PLC 另行评估。暂未找到表示未核实公开资源。代码按提供的功能标记，未独立复测。
 
@@ -13,6 +17,120 @@ AI Codec 与 AI PLC 的公开研究索引，关注超低码率语音通话的实
 文中数值来自论文或技术报告，复现实验为待验证方案。跨研究比较前应先核对数据集、时延、采样率、丢包模型及硬件。
 
 ## 量化与码率
+
+### LRAC 2.0 · 码率采样
+
+同一 Track 1 架构下，训练中只用一级 RVQ 的比例从 12.5% 提到 40%，1 kbit/s 的 PESQ 从 1.29 升至 1.78。
+
+**固定码率**　仅推荐 1.0 kbit/s，每 10 ms 固定传 1 个 10 bit 索引。　·　代码 [训练与推理](https://github.com/cisco-open/espnet/tree/edition/2026/egs2/lrac2)　·　试听 暂未找到
+
+<details><summary>研究方法、实验条件、复现建议与来源</summary>
+
+**Baseline Systems for the Second Low-Resource Audio Codec Challenge (LRAC 2.0)**
+
+**作者**　Yusuf Ziya Isik, Rafał Łaganowski, Daniel Arismendi
+
+**机构**　Collaboration AI, Cisco Systems, Inc.
+
+Cisco · LRAC 2.0 基线报告 · 2026-11-24 · 原文核对
+
+1.0 kbit/s 固定档 · 24 kHz · 10 ms 帧移 · 缓冲 10 ms，分析与合成各前瞻 10 ms，总延迟 30 ms
+
+**方法**　24 层嵌套 RVQ，每层 1024 项，100 帧/秒。第一级始终参与训练，关键变量是仅靠第一级完成重建的样本占比。对 1、6、12、24 kbit/s 四档比较原分布、均匀分布和两端加权分布。
+
+**评测条件**　LRAC 1.0 Open Test Set 干净语音，Track 1 相同网络，三种分布各训一次。各档概率依次为 12.5/12.5/12.5/62.5%、各 25%、40/10/10/40%。五项均为客观指标。
+
+**作者结果**　表 9 中 1 kbit/s 的 PESQ 依次为 1.29、1.55、1.78，UTMOS 为 1.88、2.39、2.91，SCOREQ-ref 为 0.83、0.65、0.50（低优）。代价是 24 kbit/s 的 PESQ 从 3.94 降至 3.55。
+
+**计算与部署**　表 4 按 24 kbit/s 峰值核算，Track 1 发端 384.286、接收端 294.276 MFLOPS，合计 678.562 MFLOPS，理论访存 694.883 MB/s。未给出 1 kbit/s 手机实测。
+
+**证据边界**　这是独立于原始 VoCodec 论文的 Cisco 基线实验。单次训练无法分离随机种子效应。多档训练的权衡不能直接外推至单档模型，未单列连续快语速或 4–7 kHz 谐波结果。
+
+**建议复现**　保持总更新步数、语料和初始化一致，比较仅第一级重建占比 12.5%、25%、40% 和单档训练，至少重复三个种子。按语速及相邻帧谱通量分组，统计首级利用率、辅音混淆和盲听偏好。
+
+**原始出处**　补收。官方 2026-10-09 发布基线权重，11-24 公告系统报告。12-21 公开汇编并提交 arXiv:2612.35814。核对报告 §7.1、表 4、9。同一报告合并收录。
+
+官方 ESPnet 配方含训练、推理、评分及流式检查。两个基线的 epoch 1700 权重采用 CC BY-NC 4.0。均匀和两端加权实验权重、论文试听暂未找到。
+
+[查看原文](https://crowdsourcing.cisco.com/lrac-challenge/2026/assets/files/proceedings/track1/lrac2_track1_07_lrac-baseline_system_report.pdf) · [权重](https://github.com/cisco-open/espnet/tree/edition/2026/egs2/lrac2/track1/baseline_model) · [Track 2 权重](https://github.com/cisco-open/espnet/tree/edition/2026/egs2/lrac2/track2/baseline_model) · [发布公告](https://crowdsourcing.cisco.com/lrac-challenge/2026/notices) · [arXiv](https://arxiv.org/abs/2612.35814)
+
+</details>
+
+### WHU · 首级预测量化
+
+同为每 10 ms 固定 10 bit，预测方案在 72 条多语种录音中有 69 条 ESTOI 提高，但只有 3 条 UTMOS 提高。
+
+**固定码率**　仅推荐 1.0 kbit/s，每 10 ms 固定传 1 个 10 bit 索引。　·　代码 暂未找到　·　试听 暂未找到
+
+<details><summary>研究方法、实验条件、复现建议与来源</summary>
+
+**Streaming Speech Coding with Predictive First-Stage Quantization**
+
+**作者**　Zheng Chen, Xinyue Zhou, Xin Hai, Yutong Hu, Mingxuan Liang, Hengyu Liu, Jilu Jin, Gongping Huang
+
+**机构**　武汉大学 · 南安普顿大学
+
+LRAC 2.0 · Track 2 系统报告 · 2026-12-21 · 原文核对
+
+1.0 kbit/s 固定档 · 24 kHz · 10 ms 帧移 · 缓冲 10 ms，分析与合成各前瞻 10 ms，总延迟 30 ms
+
+**方法**　连续 1 kbit/s 时，偶数帧从 1024 项中绝对量化。奇数帧在 768 个绝对候选和 256 个相对上次刷新帧的偏移中选择，合计仍为 1024 项。流开始和重入该档时做完整刷新。
+
+**评测条件**　对照 Cisco Track 2 第 1700 轮模型。英语、西班牙语、普通话各 24 条，另测 LRAC 2025 真实环境英语 90 条。多语种面板参与候选比较，未使用 LRAC 2.0 盲测作为选模依据。
+
+**作者结果**　多语种 1 kbit/s 下 ESTOI 由 0.54811 升至 0.59569，PESQ-WB 由 1.19638 升至 1.23772，UTMOS 由 1.46412 降至 1.33753。真实环境英语 89/90 条 ESTOI 提高，均值从 0.41184 升至 0.45383。
+
+**计算与部署**　表 3 连续 1 kbit/s 的奇偶帧平均计算量，发端 133.4444、接收端 146.8848、合计 280.3292 MFLOPS，理论访存 295.7585 MB/s。未计 FFT、归一化、比较及中间激活搬运，未报 ARM 耗时。
+
+**证据边界**　系统还改动前端、选择器和训练目标，不能把净收益全部归于预测量化。ESTOI 与 UTMOS 是代理指标，缺少快语速单独结果、主观词辨识与刷新帧丢失测试。
+
+**建议复现**　固定同一骨干和损失，比较逐帧绝对量化与奇偶预测。按谱通量和语速分组，统计奇数帧绝对回退率、爆破音及齿音混淆。另丢一次刷新帧，测后续残差失配及首个恢复帧。
+
+**原始出处**　报告署期 2026-12-14，12-21 随官方结果公开。§2–3、§7–10、表 3。
+
+该参赛系统的代码、权重及论文试听暂未找到。公开的 Cisco 基线与参赛模型有差异。
+
+[查看原文](https://crowdsourcing.cisco.com/lrac-challenge/2026/assets/files/proceedings/track2/lrac2_track2_12_whu-iasplab_system_report.pdf) · [官方结果](https://crowdsourcing.cisco.com/lrac-challenge/2026/results)
+
+</details>
+
+### PocketCodec
+
+660 条录音的 1 kbit/s 档，闭环预测等改动把 SCOREQ-ref 从 0.8044 降至 0.7231。单线程 CPU 报告未说明具体机型。
+
+**固定码率**　仅推荐 1.0 kbit/s，每 10 ms 固定传 1 个 10 bit 索引。　·　代码 暂未找到　·　试听 暂未找到
+
+<details><summary>研究方法、实验条件、复现建议与来源</summary>
+
+**PocketCodec: Memory-Bandwidth-First Asymmetric SVD, Bounded GQA, and Factorized Cayley-Rotated RFSQ for Low-Resource Speech Coding**
+
+**作者**　Anant Shukla, Aman Anand, Suryansh Shakya, Vatsal Bharti
+
+**机构**　rumik.ai
+
+LRAC 2.0 · Track 2 系统报告 · 2026-12-21 · 原文核对
+
+1.0 kbit/s 固定档 · 24 kHz · 10 ms 帧移 · 神经模块零前瞻，含分帧、变换和边缘对齐共 30 ms
+
+**方法**　由上一帧已重建的基础潜变量做逐通道预测，用一个 10 bit 码本表示当前残差。配合语音表征与基频监督、非对称低秩分解和有限历史分组查询注意力。旋转标量量化用于高档。
+
+**评测条件**　在 660 条公开录音上以 FP32 对比 Track 2 基线与 Stage 3b。含 240 条多语种干净语音、180 条噪声、180 条混响和 60 条重叠语音。另以 10 秒、1000 帧检查流式与整句一致性。
+
+**作者结果**　表 4 的 1 kbit/s 档 SCOREQ-ref 降低 0.0813（低优）。五档流式与整句推理平均绝对误差 1.7×10⁻⁶，最大误差不超过 1.32×10⁻⁴。
+
+**计算与部署**　全模型 1,070,750 参数，按最高档估算发端 113.12、接收端 103.72 MFLOPS，带宽 224.18 MB/s。作者报单线程 CPU RTF ≤0.063，机型、计时范围、分档结果和尾延迟未确认。
+
+**证据边界**　对照同时改变预测、监督和结构，不能单独归因。未见手机真机或丢包后状态恢复测试，未证明 4–7 kHz 谐波改善。
+
+**建议复现**　用相同首级码本预算比较逐帧绝对量化、每两帧刷新和连续闭环差分。在连续快速发音中检查转音、爆破和齿音，插入单次及突发丢包，测首个好帧后状态误差持续时间。
+
+**原始出处**　2026-12-21 公开。式 6–7、表 1–4、§7。
+
+该参赛系统的代码、权重及论文试听暂未找到。公开的 Cisco 基线与参赛模型有差异。
+
+[查看原文](https://crowdsourcing.cisco.com/lrac-challenge/2026/assets/files/proceedings/track2/lrac2_track2_03_anantshukla_system_report.pdf) · [官方结果](https://crowdsourcing.cisco.com/lrac-challenge/2026/results)
+
+</details>
 
 ### AKDQ
 
@@ -539,6 +657,82 @@ arXiv · 2026-11-19 · 原文核对
 </details>
 
 ## 端侧推理
+
+### UIUC · 50 Hz 混合量化
+
+主干降到 50 Hz，1 kbit/s 仍用两级 RVQ。对同模型做感知微调后，干净语音 PESQ 从 1.751 升至 1.859。
+
+**固定码率**　仅推荐 1.0 kbit/s，每 20 ms 固定传两个 10 bit RVQ 索引。　·　代码 暂未找到　·　试听 暂未找到
+
+<details><summary>研究方法、实验条件、复现建议与来源</summary>
+
+**A 1.42 M-Parameter Split-Rate Hybrid-Quantizer VoCodec with Metric-Reward Fine-Tuning**
+
+**作者**　Aniket Tathe, Anand Kamble
+
+**机构**　University of Illinois Urbana-Champaign
+
+LRAC 2.0 · Track 2 系统报告 · 2026-12-21 · 原文核对
+
+1.0 kbit/s 固定档 · 24 kHz · STFT 帧移 10 ms · 码帧 20 ms · 注意力只看过去 3 秒，实测依赖上限 30 ms
+
+**方法**　100 Hz 前后端之间用因果步长卷积把主干降至 50 Hz。低档用两个 1024 项码本，高档才叠加 FSQ。训练后期加入单侧 UTMOS22 差距惩罚与可微 PESQ，推理移除两个评分器。
+
+**评测条件**　LRAC 2025 Track 2 公开测试集，VERSA 比较同系统微调前后。干净语音另用 Whisper large-v3-turbo 计算 WER。作者扰动未来样本验证 30 ms 通过、29 ms 失败。
+
+**作者结果**　表 2 的 1 kbit/s 干净语音 UTMOS 从 2.391 升至 2.915，六组平均 PESQ 从 1.572 升至 1.662。干净语音 WER 6.7%，噪声或混响下超过 60%。
+
+**计算与部署**　系统表 1 共 1,417,686 参数，发端 87.2、接收端 77.7 MFLOPS，合计 164.9 MFLOPS。按每值两字节估算访存 169.1 MB/s，基线为 333.5 MB/s。无手机实测。
+
+**证据边界**　微调直接使用 PESQ 和 UTMOS，两者并非独立验证。访存差异涉及多个结构变化，不能据此推算手机提速。第二作者署名独立研究者。
+
+**建议复现**　保持每 20 ms 总计 20 bit，对比 100 Hz 单级与 50 Hz 两级 RVQ，再分别开关感知微调。锁定手机线程和频率，记录编解码各自 P50/P90/P99、缓存搬运与快语速辅音识别率。
+
+**原始出处**　2026-12-21 公开，Track 2 汇编第 92 页起，§1–4、表 1–2。
+
+该参赛系统的代码、权重及论文试听暂未找到。公开的 Cisco 基线与参赛模型有差异。
+
+[查看原文](https://crowdsourcing.cisco.com/lrac-challenge/2026/assets/files/proceedings/track2/lrac2_track2_02_team-uiuc_system_report.pdf) · [官方结果](https://crowdsourcing.cisco.com/lrac-challenge/2026/results)
+
+</details>
+
+### Hsu · 低秩分解与访存
+
+无需重新训练，编码器低秩分解在 1 kbit/s 下使 PESQ-WB 降低 0.015。整套改动将模型设计表的访存估算从 333.5 降至 251.4 MB/s。
+
+**固定码率**　仅推荐 1.0 kbit/s，每 10 ms 固定传 1 个 10 bit 索引。　·　代码 暂未找到　·　试听 暂未找到
+
+<details><summary>研究方法、实验条件、复现建议与来源</summary>
+
+**Calibrated Low-Rank Factorisation for Memory-Traffic Reduction of a Streaming Neural Speech Codec (LRAC 2.0 Track 2)**
+
+**作者**　Wei-Lun Hsu
+
+**机构**　National Tsing Hua University
+
+LRAC 2.0 · Track 2 系统报告 · 2026-12-21 · 原文核对
+
+1.0 kbit/s 固定档 · 24 kHz · 10 ms 帧移 · 缓冲 10 ms，分析与合成各前瞻 10 ms，总延迟 30 ms
+
+**方法**　将注意力历史从 300 缩到 100 帧，按输入统计校准编码器 PosNet 两层卷积的秩至 18、10。另对第 13–24 级码本裁剪并折叠归一化等仿射项。1 kbit/s 仍只用原始 1024 项首级。
+
+**评测条件**　LRAC 1.0 公开及正式测试条件各取 30 条做逐文件配对。低秩分解的参照是已缩短历史的 L=100 模型。英语 DRT 的 Whisper base.en 词准确率仅供参考。
+
+**作者结果**　表 II 的 1 kbit/s 档，秩 18/10 相对 L=100 的 PESQ-WB 差值为 −0.015 ± 0.003。作者未观察到 UTMOS 下降。裁剪深层码本对 1–12 kbit/s 与未裁剪的 18/10 配置比特一致。
+
+**计算与部署**　表 I 多档模型理论访存依次为 333.5、315.6、265.5、255.6、251.4 MB/s。发端 190.7 降至 120.4、接收端 132.1 降至 123.1 MFLOPS。未测 ARM 延迟。
+
+**证据边界**　完整模型资源差值包含高档码本裁剪，不能全部计到 1 kbit/s。部分测试条件参与配置选择。低秩拆层会新增中间张量，实际流量需端侧测量。
+
+**建议复现**　单档裁去未用层后，只对编码器比较原卷积、均匀秩 14 与校准秩 18/10。固定精度和线程，逐帧测缓存未命中、张量搬运和 P99，另对解码器做负对照。
+
+**原始出处**　2026-12-21 公开。表 I–II、§III–V。± 为标准误。
+
+该参赛系统的代码、权重及论文试听暂未找到。公开的 Cisco 基线与参赛模型有差异。
+
+[查看原文](https://crowdsourcing.cisco.com/lrac-challenge/2026/assets/files/proceedings/track2/lrac2_track2_06_hsu0827_system_report.pdf) · [官方结果](https://crowdsourcing.cisco.com/lrac-challenge/2026/results)
+
+</details>
 
 ### TinyCall
 
